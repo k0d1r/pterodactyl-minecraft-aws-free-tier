@@ -2,7 +2,7 @@
 
 Bu proje, AWS Free Tier (t2.micro, Ubuntu 22.04 LTS, 30 GB gp2) üzerinde tek bir EC2 ile Pterodactyl panel ve wings kurulumunu Terraform + Ansible ile otomatikleştirir. Panel, Caddy reverse proxy ile çalışır; domain yoksa IP üzerinden (HTTP), domain varsa Let’s Encrypt (HTTPS) ile sunulur. Panel üzerinden PaperMC sunucusu hızla oluşturabilirsiniz.Domain yoksa IP üzerinden HTTP, domain isterseniz Cloudflare DNS ile Let’s Encrypt desteklidir.
 
-![Mimari](docs/architecture.png)
+![Mimari](docs/screenshots/architecture.png)
 
 
 ## Özellikler
