@@ -1,0 +1,67 @@
+---
+- name: Ensure dependencies for Wings
+  apt:
+    name:
+      - curl
+      - jq
+    state: present
+
+- name: Create directory for Wings
+  file:
+    path: /etc/pterodactyl
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download latest wings binary
+  get_url:
+    url: https://github.com/pterodactyl/wings/releases/latest/download/wings_linux_amd64
+    dest: /usr/local/bin/wings
+    mode: "0755"
+
+- name: Create Wings config from template if tokens provided
+  template:
+    src: config.yml.j2
+    dest: /etc/pterodactyl/config.yml
+    owner: root
+    group: root
+    mode: "0644"
+  when: wings_token_id | length > 0 and wings_token | length > 0 and wings_uuid | length > 0
+
+- name: Create systemd service
+  copy:
+    dest: /etc/systemd/system/wings.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Pterodactyl Wings Daemon
+      After=docker.service
+      Requires=docker.service
+
+      [Service]
+      User=root
+      Group=root
+      WorkingDirectory=/etc/pterodactyl
+      LimitNOFILE=4096
+      PIDFile=/var/run/wings/daemon.pid
+      ExecStart=/usr/local/bin/wings
+      Restart=on-failure
+      StartLimitInterval=600
+      StartLimitBurst=10
+      RestartSec=15s
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Reload systemd
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start wings if configured to autostart
+  systemd:
+    name: wings
+    state: started
+    enabled: yes
+  when: wings_autostart | bool
+

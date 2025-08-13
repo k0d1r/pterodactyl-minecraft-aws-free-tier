@@ -1,0 +1,10 @@
+---
+- name: restart panel
+  command: docker compose -f /opt/pterodactyl/docker-compose.yml up -d
+  args:
+    chdir: /opt/pterodactyl
+
+- name: reload caddy container
+  command: docker exec pterodactyl_caddy caddy reload --config /etc/caddy/Caddyfile
+  when: use_container_caddy | bool
+

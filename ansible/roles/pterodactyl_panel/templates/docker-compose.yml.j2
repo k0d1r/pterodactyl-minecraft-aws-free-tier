@@ -1,0 +1,129 @@
+version: "3.8"
+services:
+  panel:
+    image: ghcr.io/pterodactyl/panel:latest
+    container_name: pterodactyl_panel
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: "{% if use_domain_panel %}https://{{ panel_domain }}{% else %}http://{{ hostvars[inventory_hostname].ansible_host }}{% endif %}"
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_DATABASE: "{{ db_name }}"
+      DB_USERNAME: "{{ db_user }}"
+      DB_PASSWORD: "{{ db_password }}"
+      CACHE_DRIVER: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: redis
+      TRUSTED_PROXIES: "0.0.0.0/0,::/0"
+      MAIL_MAILER: "{{ mail_mailer }}"
+      MAIL_HOST: "{{ mail_host }}"
+      MAIL_PORT: "{{ mail_port }}"
+      MAIL_USERNAME: "{{ mail_username }}"
+      MAIL_PASSWORD: "{{ mail_password }}"
+      MAIL_ENCRYPTION: "{{ mail_encryption }}"
+      MAIL_FROM_ADDRESS: "{{ mail_from_address }}"
+      MAIL_FROM_NAME: "{{ mail_from_name }}"
+    env_file:
+      - /opt/pterodactyl/panel.env
+    volumes:
+      - panel_data:/app/var
+      - panel_logs:/app/storage/logs
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - mariadb
+      - redis
+    networks:
+      - panel_net
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: pterodactyl_mariadb
+    environment:
+      - MYSQL_DATABASE={{ db_name }}
+      - MYSQL_USER={{ db_user }}
+      - MYSQL_PASSWORD={{ db_password }}
+      - MYSQL_ROOT_PASSWORD={{ db_root_password }}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    command: ["--default-authentication-plugin=mysql_native_password"]
+    networks:
+      - panel_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: pterodactyl_redis
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    networks:
+      - panel_net
+
+  queue:
+    image: ghcr.io/pterodactyl/panel:latest
+    container_name: pterodactyl_queue
+    command: ["bash", "-lc", "php artisan queue:work --queue=high,standard,low --tries=1 --memory=128 --sleep=3"]
+    working_dir: /app
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: "{% if use_domain_panel %}https://{{ panel_domain }}{% else %}http://{{ hostvars[inventory_hostname].ansible_host }}{% endif %}"
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_DATABASE: "{{ db_name }}"
+      DB_USERNAME: "{{ db_user }}"
+      DB_PASSWORD: "{{ db_password }}"
+      CACHE_DRIVER: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: redis
+      MAIL_MAILER: "{{ mail_mailer }}"
+      MAIL_HOST: "{{ mail_host }}"
+      MAIL_PORT: "{{ mail_port }}"
+      MAIL_USERNAME: "{{ mail_username }}"
+      MAIL_PASSWORD: "{{ mail_password }}"
+      MAIL_ENCRYPTION: "{{ mail_encryption }}"
+      MAIL_FROM_ADDRESS: "{{ mail_from_address }}"
+      MAIL_FROM_NAME: "{{ mail_from_name }}"
+    env_file:
+      - /opt/pterodactyl/panel.env
+    depends_on:
+      - panel
+      - redis
+      - mariadb
+    networks:
+      - panel_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: pterodactyl_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/pterodactyl/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - panel
+    networks:
+      - panel_net
+
+volumes:
+  panel_data:
+  panel_logs:
+  mariadb_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+  
+networks:
+  panel_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
+

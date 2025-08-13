@@ -1,0 +1,56 @@
+use_domain_panel: false
+use_domain_wings: false
+
+panel_domain: panel.example.com
+wings_domain: wings.example.com
+ssl_email: admin@example.com
+
+# Database configuration for Pterodactyl Panel
+db_name: pterodactyl
+db_user: pterodactyl
+db_password: "ChangeMe_Strong_DB_Pass"
+db_root_password: "ChangeMe_Strong_Root_Pass"
+
+# Timezone
+timezone: "Europe/Istanbul"
+
+# Wings configuration placeholders (fill after creating Node in panel)
+wings_token_id: ""
+wings_token: ""
+wings_uuid: ""
+wings_autostart: false
+
+# Panel URL otomatik belirlenecek:
+# - use_domain_panel: true ise https://{{ panel_domain }}
+# - use_domain_panel: false ise http://<ansible_host>
+
+# Docker versions
+docker_apt_release_channel: stable
+docker_compose_plugin_package: docker-compose-plugin
+use_container_caddy: true
+
+# Swap settings
+create_swap: true
+swap_size_mb: 2048
+
+# Optional: auto-create an admin user on first run
+panel_admin_create: true
+panel_admin_email: admin@example.com
+panel_admin_username: admin
+panel_admin_name: Admin User
+panel_admin_password: "ChangeMe_VeryStrong!"
+
+# SMTP / E-posta ayarları (parola sıfırlama vb. için önerilir)
+mail_mailer: smtp
+mail_host: smtp.example.com
+mail_port: 587
+mail_username: ""
+mail_password: ""
+mail_encryption: tls
+mail_from_address: no-reply@example.com
+mail_from_name: Pterodactyl Panel
+
+# Wings ek portlarını açmak isterseniz (SFTP:2022, API:8080)
+open_wings_ports: true
+
+

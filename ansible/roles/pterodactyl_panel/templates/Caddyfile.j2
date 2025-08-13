@@ -1,0 +1,35 @@
+{% if use_domain_panel %}
+{{ panel_domain }} {
+  encode zstd gzip
+  log {
+    output stdout
+    format json
+  }
+  tls {{ ssl_email }}
+  reverse_proxy {{ (use_container_caddy | bool) | ternary('panel:80', '127.0.0.1:8081') }}
+}
+{% endif %}
+
+{% if not use_domain_panel %}
+:80 {
+  encode zstd gzip
+  log {
+    output stdout
+    format json
+  }
+  reverse_proxy {{ (use_container_caddy | bool) | ternary('panel:80', '127.0.0.1:8081') }}
+}
+{% endif %}
+
+{% if use_domain_wings %}
+{{ wings_domain }} {
+  encode zstd gzip
+  log {
+    output stdout
+    format json
+  }
+  tls {{ ssl_email }}
+  reverse_proxy 127.0.0.1:8080
+}
+{% endif %}
+

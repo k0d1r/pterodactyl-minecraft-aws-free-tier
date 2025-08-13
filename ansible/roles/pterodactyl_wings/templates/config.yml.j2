@@ -1,0 +1,27 @@
+uuid: {{ wings_uuid }}
+token_id: {{ wings_token_id }}
+token: {{ wings_token }}
+
+api:
+  host: 0.0.0.0
+  port: 8080
+
+system:
+  sftp:
+    bind_address: 0.0.0.0
+    port: 2022
+
+uploads:
+  directory: /var/lib/pterodactyl/uploads
+
+remote:
+  base: {% if use_domain_panel %}https://{{ panel_domain }}{% else %}http://{{ hostvars[inventory_hostname].ansible_host }}{% endif %}
+
+allowed_mounts:
+  - /var/lib/pterodactyl
+
+dockerd:
+  network_interface: 172.18.0.1
+  container_network: pterodactyl_nw
+  timezone: {{ timezone }}
+

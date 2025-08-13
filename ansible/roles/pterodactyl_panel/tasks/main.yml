@@ -1,0 +1,107 @@
+---
+- name: Create directories for panel deployment
+  file:
+    path: "/opt/pterodactyl/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - panel
+    - caddy
+
+- name: Deploy Caddyfile
+  template:
+    src: Caddyfile.j2
+    dest: "{{ (use_container_caddy | bool) | ternary('/opt/pterodactyl/caddy/Caddyfile', '/etc/caddy/Caddyfile') }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy docker-compose for panel
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/pterodactyl/docker-compose.yml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Deploy panel.env (env_file)
+  template:
+    src: panel.env.j2
+    dest: /opt/pterodactyl/panel.env
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure APP_KEY env file exists and is persistent
+  shell: |
+    set -euo pipefail
+    if ! grep -q '^APP_KEY=' /opt/pterodactyl/panel.env 2>/dev/null; then
+      echo -n "APP_KEY=base64:" >> /opt/pterodactyl/panel.env
+      openssl rand -base64 32 >> /opt/pterodactyl/panel.env
+      chmod 0644 /opt/pterodactyl/panel.env
+    fi
+  args:
+    executable: /bin/bash
+
+- name: Pull images
+  command: docker compose -f /opt/pterodactyl/docker-compose.yml pull
+  args:
+    chdir: /opt/pterodactyl
+
+- name: Start panel stack
+  command: docker compose -f /opt/pterodactyl/docker-compose.yml up -d
+  args:
+    chdir: /opt/pterodactyl
+  notify: restart panel
+
+- name: Wait for panel container to be healthy
+  shell: |
+    set -euo pipefail
+    for i in {1..60}; do
+      state=$(docker inspect -f '{{"{{"}}.State.Running{{"}}"}}' pterodactyl_panel 2>/dev/null || echo false)
+      if [ "$state" = "true" ]; then
+        exit 0
+      fi
+      sleep 5
+    done
+    exit 1
+  args:
+    executable: /bin/bash
+  register: panel_health
+  changed_when: false
+
+- name: Reload caddy to apply config (host service)
+  service:
+    name: caddy
+    state: reloaded
+  when: not use_container_caddy | bool
+
+- name: Run database migrations
+  shell: docker compose -f /opt/pterodactyl/docker-compose.yml exec -T panel php artisan migrate --force
+  args:
+    chdir: /opt/pterodactyl
+  register: migrate
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Laravel scheduler runs every minute
+  cron:
+    name: "pterodactyl schedule run"
+    user: root
+    minute: "*"
+    job: "docker compose -f /opt/pterodactyl/docker-compose.yml exec -T panel php artisan schedule:run >/dev/null 2>&1"
+
+- name: Optionally create an admin user
+  shell: >
+    docker compose -f /opt/pterodactyl/docker-compose.yml exec -T panel
+    php artisan p:user:make --email="{{ panel_admin_email }}" --username="{{ panel_admin_username }}" --name="{{ panel_admin_name }}" --password="{{ panel_admin_password }}" --admin=1 --no-interaction
+  args:
+    chdir: /opt/pterodactyl
+  when: panel_admin_create | bool
+  register: create_admin
+  changed_when: create_admin.rc == 0
+  failed_when: false
+
+

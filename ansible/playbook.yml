@@ -1,0 +1,11 @@
+---
+- name: Provision Pterodactyl panel and wings on EC2
+  hosts: panel
+  become: true
+  vars_files:
+    - group_vars/all.yml
+  roles:
+    - role: common
+    - role: pterodactyl_panel
+    - role: pterodactyl_wings
+
